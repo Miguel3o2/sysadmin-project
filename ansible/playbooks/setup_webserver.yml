@@ -1,0 +1,227 @@
+---
+# ansible/playbooks/setup_webserver.yml
+# ============================================================================
+# Ansible Playbook: Set up a complete LAMP web server
+# This is exactly the kind of playbook you'd write in the job
+#
+# Run: ansible-playbook -i inventory/hosts setup_webserver.yml
+# ============================================================================
+
+- name: Setup Complete Web Server
+  hosts: webservers
+  become: yes        # sudo
+  gather_facts: yes
+
+  vars:
+    # These can be overridden at runtime: --extra-vars "db_name=myapp"
+    db_name:          "webapp_db"
+    db_user:          "webapp_user"
+    db_password:      "SecurePass123!"
+    app_domain:       "myapp.local"
+    document_root:    "/var/www/{{ app_domain }}"
+    admin_email:      "admin@myapp.local"
+    php_packages:
+      - php
+      - php-mysql
+      - php-curl
+      - php-gd
+      - php-mbstring
+      - php-xml
+      - php-zip
+
+  tasks:
+
+    # ── System update ──────────────────────────────────────────────────────
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600    # Only update if cache is older than 1 hour
+
+    - name: Upgrade all packages
+      apt:
+        upgrade: safe
+
+    # ── Install packages ───────────────────────────────────────────────────
+    - name: Install Nginx
+      apt:
+        name: nginx
+        state: present
+
+    - name: Install MariaDB
+      apt:
+        name:
+          - mariadb-server
+          - mariadb-client
+          - python3-pymysql    # Required for Ansible MySQL modules
+        state: present
+
+    - name: Install PHP and extensions
+      apt:
+        name: "{{ php_packages }}"
+        state: present
+
+    # ── Start and enable services ──────────────────────────────────────────
+    - name: Start and enable Nginx
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Start and enable MariaDB
+      service:
+        name: mariadb
+        state: started
+        enabled: yes
+
+    # ── Configure firewall ─────────────────────────────────────────────────
+    - name: Allow HTTP through UFW
+      ufw:
+        rule: allow
+        port: "80"
+        proto: tcp
+
+    - name: Allow HTTPS through UFW
+      ufw:
+        rule: allow
+        port: "443"
+        proto: tcp
+
+    - name: Allow SSH through UFW
+      ufw:
+        rule: allow
+        port: "22"
+        proto: tcp
+
+    - name: Enable UFW
+      ufw:
+        state: enabled
+
+    # ── MariaDB hardening ──────────────────────────────────────────────────
+    - name: Set MariaDB root password
+      mysql_user:
+        name: root
+        password: "{{ db_password }}"
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+        state: present
+      ignore_errors: yes    # Might already be set
+
+    - name: Remove anonymous MySQL users
+      mysql_user:
+        name: ""
+        host_all: yes
+        state: absent
+        login_user: root
+        login_password: "{{ db_password }}"
+
+    - name: Remove test database
+      mysql_db:
+        name: test
+        state: absent
+        login_user: root
+        login_password: "{{ db_password }}"
+
+    # ── Create application database ────────────────────────────────────────
+    - name: Create application database
+      mysql_db:
+        name: "{{ db_name }}"
+        state: present
+        login_user: root
+        login_password: "{{ db_password }}"
+
+    - name: Create database user
+      mysql_user:
+        name: "{{ db_user }}"
+        password: "{{ db_password }}"
+        priv: "{{ db_name }}.*:ALL"
+        host: localhost
+        state: present
+        login_user: root
+        login_password: "{{ db_password }}"
+
+    # ── Set up document root ───────────────────────────────────────────────
+    - name: Create document root
+      file:
+        path: "{{ document_root }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Deploy index page
+      copy:
+        content: |
+          <?php
+          echo "<h1>{{ app_domain }} is live!</h1>";
+          echo "<p>Deployed by Ansible on " . date('Y-m-d H:i:s') . "</p>";
+        dest: "{{ document_root }}/index.php"
+        owner: www-data
+        group: www-data
+        mode: "0644"
+
+    # ── Configure Nginx virtual host ───────────────────────────────────────
+    - name: Create Nginx virtual host
+      template:
+        src: templates/nginx_vhost.j2
+        dest: "/etc/nginx/sites-available/{{ app_domain }}"
+        mode: "0644"
+      notify: Reload Nginx    # Triggers handler below
+
+    - name: Enable Nginx virtual host
+      file:
+        src: "/etc/nginx/sites-available/{{ app_domain }}"
+        dest: "/etc/nginx/sites-enabled/{{ app_domain }}"
+        state: link
+      notify: Reload Nginx
+
+    # ── Set up cron job for backups ────────────────────────────────────────
+    - name: Install database backup cron job
+      cron:
+        name: "Daily DB backup"
+        minute: "0"
+        hour: "2"
+        job: >
+          mysqldump -u {{ db_user }} -p{{ db_password }} {{ db_name }}
+          | gzip > /data/backups/{{ db_name }}_$(date +\%F).sql.gz
+        user: root
+
+    # ── Verify installation ────────────────────────────────────────────────
+    - name: Test Nginx config
+      command: nginx -t
+      changed_when: false
+
+    - name: Verify MariaDB is running
+      command: mysqladmin -u root -p{{ db_password }} status
+      changed_when: false
+      ignore_errors: yes
+
+  # ── Handlers (run only when notified) ─────────────────────────────────
+  handlers:
+    - name: Reload Nginx
+      service:
+        name: nginx
+        state: reloaded
+
+    - name: Restart MariaDB
+      service:
+        name: mariadb
+        state: restarted
+
+
+# ── Second play: Deploy to multiple servers ────────────────────────────────
+- name: Verify All Web Servers
+  hosts: webservers
+  become: no
+
+  tasks:
+    - name: Check Nginx is listening on port 80
+      wait_for:
+        port: 80
+        host: "{{ ansible_host }}"
+        timeout: 10
+
+    - name: Print deployment summary
+      debug:
+        msg: >
+          Server {{ inventory_hostname }} deployed successfully.
+          Domain: {{ hostvars[inventory_hostname]['app_domain'] | default('N/A') }}
+          IP: {{ ansible_default_ipv4.address | default('N/A') }}

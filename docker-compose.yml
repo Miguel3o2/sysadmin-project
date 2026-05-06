@@ -1,0 +1,217 @@
+################################################################################
+# SysAdmin Practice Lab — docker-compose.yml
+#
+# Spins up a full server environment to practice every skill in the JD.
+#
+# Services:
+#   lab-ubuntu      — Main Ubuntu 22.04 server (SSH in and practice Linux)
+#   nginx           — Nginx web server (virtual hosts, reverse proxy)
+#   apache          — Apache web server (with PHP)
+#   mariadb         — MariaDB database server
+#   postgresql      — PostgreSQL database server
+#   phpmyadmin      — GUI for MariaDB (realistic cPanel-like tool)
+#   jenkins         — CI/CD automation practice
+#   ansible-control — Ansible control node
+#   prometheus      — Monitoring (like Nagios/Cacti)
+#   grafana         — Monitoring dashboards
+#   portainer       — Docker management GUI
+#
+# Ports:
+#   2222  — SSH into lab-ubuntu (ssh admin@localhost -p 2222, password: lab123)
+#   8081  — Nginx
+#   8082  — Apache + PHP
+#   8083  — phpMyAdmin
+#   8084  — Jenkins
+#   8085  — Grafana (admin/admin)
+#   9090  — Prometheus
+#   9000  — Portainer
+#   5432  — PostgreSQL
+#   3306  — MariaDB
+#
+# Start: docker compose up -d
+# SSH:   ssh admin@localhost -p 2222   password: lab123
+################################################################################
+
+services:
+
+  # ── Main Practice Server ──────────────────────────────────────────────────
+  # This is your "bare metal" server. SSH in and practice Linux commands,
+  # user management, firewall rules, cron jobs, and shell scripting.
+  lab-ubuntu:
+    build:
+      context: ./docker
+      dockerfile: Dockerfile.ubuntu
+    container_name: lab-ubuntu
+    hostname: lab-server
+    ports:
+      - "2222:22"
+    volumes:
+      - ./scripts:/home/admin/scripts
+      - ./exercises:/home/admin/exercises
+      - ./ansible:/home/admin/ansible
+      - lab-data:/data
+    networks:
+      - lab-net
+    cap_add:
+      - NET_ADMIN       # needed for iptables practice
+      - SYS_ADMIN
+    privileged: true
+    restart: unless-stopped
+
+  # ── Nginx Web Server ──────────────────────────────────────────────────────
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: lab-nginx
+    ports:
+      - "8081:80"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./nginx/html:/usr/share/nginx/html
+      - ./nginx/logs:/var/log/nginx
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # ── Apache + PHP ──────────────────────────────────────────────────────────
+  apache:
+    image: php:8.2-apache
+    container_name: lab-apache
+    ports:
+      - "8082:80"
+    volumes:
+      - ./apache/html:/var/www/html
+      - ./apache/conf:/etc/apache2/sites-enabled
+      - ./apache/logs:/var/log/apache2
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # ── MariaDB ───────────────────────────────────────────────────────────────
+  mariadb:
+    image: mariadb:10.11
+    container_name: lab-mariadb
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass123
+      MYSQL_DATABASE: practicedb
+      MYSQL_USER: dbuser
+      MYSQL_PASSWORD: dbpass123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      - ./mariadb/init:/docker-entrypoint-initdb.d
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # ── PostgreSQL ────────────────────────────────────────────────────────────
+  postgresql:
+    image: postgres:16-alpine
+    container_name: lab-postgres
+    environment:
+      POSTGRES_USER: pguser
+      POSTGRES_PASSWORD: pgpass123
+      POSTGRES_DB: practicedb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgresql/init:/docker-entrypoint-initdb.d
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # ── phpMyAdmin ────────────────────────────────────────────────────────────
+  phpmyadmin:
+    image: phpmyadmin:5.2
+    container_name: lab-phpmyadmin
+    ports:
+      - "8083:80"
+    environment:
+      PMA_HOST: mariadb
+      PMA_USER: root
+      PMA_PASSWORD: rootpass123
+    depends_on:
+      - mariadb
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # ── Jenkins ───────────────────────────────────────────────────────────────
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: lab-jenkins
+    ports:
+      - "8084:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins-data:/var/jenkins_home
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # ── Prometheus ────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: lab-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # ── Grafana ───────────────────────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:latest
+    container_name: lab-grafana
+    ports:
+      - "8085:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # ── Portainer (Docker GUI) ────────────────────────────────────────────────
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: lab-portainer
+    ports:
+      - "9000:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer-data:/data
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  # ── Node Exporter (system metrics for Prometheus) ─────────────────────────
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: lab-node-exporter
+    ports:
+      - "9100:9100"
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+networks:
+  lab-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/16
+
+volumes:
+  lab-data:
+  mariadb-data:
+  postgres-data:
+  jenkins-data:
+  grafana-data:
+  portainer-data:

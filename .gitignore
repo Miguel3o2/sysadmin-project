@@ -1,0 +1,135 @@
+# =============================================================================
+# .gitignore — SysAdmin Lab
+# =============================================================================
+
+# ── Environment & Secrets ─────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# Passwords and keys — never commit these
+*.key
+*.pem
+*.crt
+*.pub              # SSH public keys are fine, but be cautious with private keys
+*_rsa
+*_rsa.pub
+*_ed25519
+id_rsa
+id_ed25519
+authorized_keys
+known_hosts
+
+# ── Database dumps & backups ──────────────────────────────────────────────
+backups/
+*.sql
+*.sql.gz
+*.dump
+*.dump.gz
+db_*.sql*
+mariadb_*.sql*
+postgres_*.dump*
+webfiles_*.tar.gz
+
+# ── Log files ─────────────────────────────────────────────────────────────
+logs/
+*.log
+/data/logs/
+nginx/logs/
+apache/logs/
+*.log.*
+monitoring.log
+backup.log
+
+# ── Docker volumes & runtime data ─────────────────────────────────────────
+# Keep docker-compose.yml, ignore runtime override files
+docker-compose.override.yml
+docker-compose.prod.yml
+# Docker volume data dirs if bind-mounted locally
+mariadb/data/
+postgres/data/
+jenkins/data/
+
+# ── Python ───────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+venv/
+.venv/
+env/
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# ── Ansible ──────────────────────────────────────────────────────────────
+# Ansible vault files — use ansible-vault encrypt, never commit plaintext
+ansible/vault_password
+ansible/*.vault
+ansible/group_vars/all/vault.yml
+# Ansible retry files
+*.retry
+# Ansible compiled roles (install via requirements.yml)
+ansible/roles/external/
+
+# ── SSH config ────────────────────────────────────────────────────────────
+.ssh/
+ssh_config
+sshd_config.local
+
+# ── Security audit outputs ────────────────────────────────────────────────
+# These may contain sensitive system info
+suid_audit.txt
+/data/logs/suid_audit.txt
+security_report*.txt
+user_audit*.txt
+
+# ── Monitoring data ───────────────────────────────────────────────────────
+# Prometheus TSDB data (large, runtime-generated)
+monitoring/prometheus_data/
+grafana/data/
+report_*.json
+
+# ── Temporary & OS files ──────────────────────────────────────────────────
+*.swp
+*.swo
+*~
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+desktop.ini
+.Spotlight-V100
+.Trashes
+
+# ── IDEs ─────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# ── Jenkins ──────────────────────────────────────────────────────────────
+# Jenkins home dir (managed via Docker volume, not Git)
+jenkins/jenkins_home/
+
+# ── Git practice subdir ───────────────────────────────────────────────────
+# Nested git repos from the git practice exercises
+git-practice/**/.git/
+
+# ── Keep these ────────────────────────────────────────────────────────────
+!.env.example
+!docker-compose.yml
+!docker/Dockerfile.ubuntu
+!docker/startup.sh
+!nginx/conf.d/
+!nginx/html/
+!apache/html/
+!mariadb/init/
+!postgresql/init/
+!monitoring/prometheus.yml
+!scripts/
+!ansible/playbooks/
+!ansible/inventory/
+!exercises/
+!README.md

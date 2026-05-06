@@ -1,0 +1,104 @@
+################################################################################
+# Dockerfile.ubuntu
+# Full Ubuntu 22.04 practice server
+# Comes with: SSH, iptables, cron, vim, curl, Python, all sysadmin tools
+################################################################################
+
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# ── Install everything you'd find on a real server ────────────────────────
+RUN apt-get update && apt-get install -y \
+    # Core tools
+    openssh-server \
+    sudo \
+    vim \
+    nano \
+    curl \
+    wget \
+    git \
+    htop \
+    tree \
+    net-tools \
+    iputils-ping \
+    dnsutils \
+    nmap \
+    # Firewall
+    iptables \
+    ufw \
+    # Process/system monitoring
+    sysstat \
+    lsof \
+    strace \
+    procps \
+    # Cron
+    cron \
+    # Web servers (for practice inside container)
+    nginx \
+    apache2 \
+    # Database clients
+    mysql-client \
+    postgresql-client \
+    # PHP
+    php \
+    php-mysql \
+    php-pgsql \
+    php-cli \
+    # Python
+    python3 \
+    python3-pip \
+    python3-venv \
+    # Ansible
+    ansible \
+    # Performance tools
+    iotop \
+    dstat \
+    # Archive / backup tools
+    rsync \
+    tar \
+    gzip \
+    && rm -rf /var/lib/apt/lists/*
+
+# ── Python packages ───────────────────────────────────────────────────────
+RUN pip3 install \
+    paramiko \
+    psutil \
+    requests \
+    boto3 \
+    mysql-connector-python \
+    psycopg2-binary \
+    ansible-runner
+
+# ── Create admin user (this is who you SSH in as) ─────────────────────────
+RUN useradd -m -s /bin/bash admin && \
+    echo "admin:lab123" | chpasswd && \
+    usermod -aG sudo admin && \
+    echo "admin ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
+
+# ── Create some extra users for user management practice ──────────────────
+RUN useradd -m -s /bin/bash developer && \
+    echo "developer:dev123" | chpasswd && \
+    useradd -m -s /bin/bash dbadmin && \
+    echo "dbadmin:db123" | chpasswd
+
+# ── SSH configuration ─────────────────────────────────────────────────────
+RUN mkdir /var/run/sshd && \
+    sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/' /etc/ssh/sshd_config && \
+    sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config
+
+# ── Set up some realistic directory structure ─────────────────────────────
+RUN mkdir -p \
+    /var/www/html \
+    /data/backups \
+    /data/logs \
+    /opt/apps \
+    /etc/myapp
+
+# ── Startup script ────────────────────────────────────────────────────────
+COPY startup.sh /startup.sh
+RUN chmod +x /startup.sh
+
+EXPOSE 22
+
+CMD ["/startup.sh"]

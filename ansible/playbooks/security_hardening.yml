@@ -1,0 +1,181 @@
+---
+# ansible/playbooks/security_hardening.yml
+# ============================================================================
+# Security hardening playbook — PCI/CIS compliance basics
+# Covers the JD requirement: "Identifying and fixing known security threats"
+#
+# Run: ansible-playbook -i inventory/hosts security_hardening.yml
+# ============================================================================
+
+- name: Security Hardening
+  hosts: all
+  become: yes
+
+  vars:
+    ssh_port: 22
+    allowed_ssh_users:
+      - admin
+      - ubuntu
+    banner_text: |
+      ******************************************************************
+      * AUTHORISED ACCESS ONLY                                         *
+      * All activity is monitored and logged                           *
+      * Disconnect immediately if you are not an authorised user       *
+      ******************************************************************
+
+  tasks:
+
+    # ── SSH hardening ──────────────────────────────────────────────────────
+    - name: Harden SSH configuration
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: "{{ item.regexp }}"
+        line:   "{{ item.line }}"
+        state: present
+        backup: yes
+      loop:
+        - { regexp: '^#?PermitRootLogin',          line: 'PermitRootLogin no' }
+        - { regexp: '^#?PasswordAuthentication',    line: 'PasswordAuthentication no' }
+        - { regexp: '^#?X11Forwarding',             line: 'X11Forwarding no' }
+        - { regexp: '^#?MaxAuthTries',              line: 'MaxAuthTries 3' }
+        - { regexp: '^#?LoginGraceTime',            line: 'LoginGraceTime 30' }
+        - { regexp: '^#?ClientAliveInterval',       line: 'ClientAliveInterval 300' }
+        - { regexp: '^#?ClientAliveCountMax',       line: 'ClientAliveCountMax 2' }
+        - { regexp: '^#?UseDNS',                    line: 'UseDNS no' }
+        - { regexp: '^#?PermitEmptyPasswords',      line: 'PermitEmptyPasswords no' }
+        - { regexp: '^#?Protocol',                  line: 'Protocol 2' }
+      notify: Restart SSH
+      ignore_errors: yes
+
+    - name: Set SSH login banner
+      copy:
+        content: "{{ banner_text }}"
+        dest: /etc/issue.net
+        mode: "0644"
+
+    - name: Enable SSH banner
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?Banner'
+        line: 'Banner /etc/issue.net'
+      notify: Restart SSH
+      ignore_errors: yes
+
+    # ── Remove unnecessary packages ────────────────────────────────────────
+    - name: Remove risky packages
+      apt:
+        name:
+          - telnet
+          - rsh-client
+          - rsh-server
+          - nis
+          - finger
+        state: absent
+        purge: yes
+      ignore_errors: yes
+
+    # ── File permissions ───────────────────────────────────────────────────
+    - name: Secure /etc/passwd permissions
+      file:
+        path: /etc/passwd
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Secure /etc/shadow permissions
+      file:
+        path: /etc/shadow
+        owner: root
+        group: shadow
+        mode: "0640"
+      ignore_errors: yes
+
+    - name: Secure /etc/sudoers permissions
+      file:
+        path: /etc/sudoers
+        owner: root
+        group: root
+        mode: "0440"
+      ignore_errors: yes
+
+    # ── Kernel hardening (sysctl) ──────────────────────────────────────────
+    - name: Apply kernel security settings
+      sysctl:
+        name:  "{{ item.name }}"
+        value: "{{ item.value }}"
+        state: present
+        sysctl_set: yes
+        reload: yes
+      loop:
+        # Prevent IP spoofing
+        - { name: 'net.ipv4.conf.all.rp_filter',                value: '1' }
+        - { name: 'net.ipv4.conf.default.rp_filter',            value: '1' }
+        # Disable ICMP redirects
+        - { name: 'net.ipv4.conf.all.accept_redirects',         value: '0' }
+        - { name: 'net.ipv4.conf.all.send_redirects',           value: '0' }
+        # Disable source routing
+        - { name: 'net.ipv4.conf.all.accept_source_route',      value: '0' }
+        # Enable SYN flood protection
+        - { name: 'net.ipv4.tcp_syncookies',                    value: '1' }
+        # Log martian packets
+        - { name: 'net.ipv4.conf.all.log_martians',             value: '1' }
+        # Disable IPv6 if not needed
+        - { name: 'net.ipv6.conf.all.disable_ipv6',             value: '1' }
+      ignore_errors: yes
+
+    # ── Find SUID/SGID files (security audit) ─────────────────────────────
+    - name: Find SUID files
+      command: find / -perm -4000 -type f 2>/dev/null
+      register: suid_files
+      changed_when: false
+      ignore_errors: yes
+
+    - name: Log SUID files for review
+      copy:
+        content: "{{ suid_files.stdout }}"
+        dest: /data/logs/suid_audit.txt
+      when: suid_files.stdout is defined
+      ignore_errors: yes
+
+    - name: Report SUID file count
+      debug:
+        msg: "Found {{ suid_files.stdout_lines | length }} SUID files — review /data/logs/suid_audit.txt"
+      when: suid_files.stdout_lines is defined
+
+    # ── Password policy ────────────────────────────────────────────────────
+    - name: Install password quality library
+      apt:
+        name: libpam-pwquality
+        state: present
+      ignore_errors: yes
+
+    - name: Set password policy
+      lineinfile:
+        path: /etc/security/pwquality.conf
+        regexp: "{{ item.regexp }}"
+        line:   "{{ item.line }}"
+      loop:
+        - { regexp: '^# ?minlen',   line: 'minlen = 12' }
+        - { regexp: '^# ?dcredit',  line: 'dcredit = -1' }
+        - { regexp: '^# ?ucredit',  line: 'ucredit = -1' }
+        - { regexp: '^# ?ocredit',  line: 'ocredit = -1' }
+        - { regexp: '^# ?lcredit',  line: 'lcredit = -1' }
+      ignore_errors: yes
+
+    # ── Audit summary ──────────────────────────────────────────────────────
+    - name: Security hardening summary
+      debug:
+        msg: |
+          Security hardening complete on {{ inventory_hostname }}
+          - SSH root login: disabled
+          - SSH password auth: disabled
+          - Kernel hardening: applied
+          - SUID audit: saved to /data/logs/suid_audit.txt
+          - Password policy: enforced
+
+  handlers:
+    - name: Restart SSH
+      service:
+        name: sshd
+        state: restarted
+      ignore_errors: yes

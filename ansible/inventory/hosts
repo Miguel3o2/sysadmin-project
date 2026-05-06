@@ -1,0 +1,27 @@
+# ansible/inventory/hosts
+# ============================================================================
+# Ansible Inventory — defines what servers Ansible manages
+# In the lab, these point to the Docker containers
+# ============================================================================
+
+[webservers]
+lab-nginx    ansible_host=nginx       ansible_user=root ansible_connection=docker
+lab-apache   ansible_host=apache      ansible_user=root ansible_connection=docker
+
+[databases]
+lab-mariadb  ansible_host=mariadb     ansible_user=root ansible_connection=docker
+lab-postgres ansible_host=postgresql  ansible_user=root ansible_connection=docker
+
+[monitoring]
+lab-prometheus ansible_host=prometheus ansible_user=root ansible_connection=docker
+
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3
+
+# ── For real servers you would write: ────────────────────────────────────
+# [production_webservers]
+# web-01   ansible_host=192.168.1.10   ansible_user=ubuntu   ansible_ssh_private_key_file=~/.ssh/id_rsa
+# web-02   ansible_host=192.168.1.11   ansible_user=ubuntu   ansible_ssh_private_key_file=~/.ssh/id_rsa
+#
+# [production_databases]
+# db-01    ansible_host=192.168.1.20   ansible_user=ubuntu   ansible_ssh_private_key_file=~/.ssh/id_rsa

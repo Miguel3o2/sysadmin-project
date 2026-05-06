@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SysAdmin Lab — Nginx</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #1a1a2e; color: #eee; padding: 40px; }
+        h1   { color: #00d4aa; }
+        .box { background: #16213e; padding: 20px; border-radius: 8px; margin: 20px 0; }
+        code { background: #0f3460; padding: 2px 8px; border-radius: 4px; color: #e94560; }
+    </style>
+</head>
+<body>
+    <h1>Nginx Lab Server</h1>
+    <div class="box">
+        <h2>You are connected to Nginx</h2>
+        <p>This is your practice web server. Try these exercises:</p>
+        <ul>
+            <li>Check the config: <code>cat /etc/nginx/conf.d/default.conf</code></li>
+            <li>Test config syntax: <code>nginx -t</code></li>
+            <li>View access logs: <code>tail -f /var/log/nginx/access.log</code></li>
+            <li>Reload without downtime: <code>nginx -s reload</code></li>
+        </ul>
+    </div>
+    <div class="box">
+        <h2>Server Info</h2>
+        <p>Server: Nginx 1.25</p>
+        <p>Lab Network: 172.30.0.0/16</p>
+    </div>
+</body>
+</html>

@@ -1,0 +1,35 @@
+global:
+  scrape_interval:     15s
+  evaluation_interval: 15s
+
+scrape_configs:
+
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Node exporter (system metrics: CPU, memory, disk)
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        regex: '([^:]+):.*'
+        replacement: '$1'
+
+  # Nginx (requires nginx-prometheus-exporter — practice adding it)
+  # - job_name: 'nginx'
+  #   static_configs:
+  #     - targets: ['nginx-exporter:9113']
+
+  # MariaDB (requires mysqld_exporter — practice adding it)
+  # - job_name: 'mariadb'
+  #   static_configs:
+  #     - targets: ['mysqld-exporter:9104']
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []   # Add alertmanager here when you practice alerts
