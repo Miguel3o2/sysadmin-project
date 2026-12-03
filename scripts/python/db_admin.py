@@ -24,7 +24,6 @@ logging.basicConfig(
 )
 log = logging.getLogger("db_admin")
 
-# ── Config ────────────────────────────────────────────────────────────────
 MARIADB_CONFIG = {
     "host":     os.environ.get("MARIADB_HOST",     "mariadb"),
     "port":     os.environ.get("MARIADB_PORT",     "3306"),
@@ -43,7 +42,6 @@ POSTGRES_CONFIG = {
 BACKUP_DIR = Path(os.environ.get("BACKUP_DIR", "/data/backups"))
 
 
-# ── MariaDB operations ────────────────────────────────────────────────────
 class MariaDBAdmin:
     """Perform admin tasks on MariaDB."""
 
@@ -75,14 +73,13 @@ class MariaDBAdmin:
             database if database != "--all-databases" else "",
             "--all-databases" if database == "--all-databases" else "",
         ]
-        cmd = [c for c in cmd if c]   # remove empty strings
+        cmd = [c for c in cmd if c]
 
         result = self._run(cmd)
         if result.returncode != 0:
             log.error(f"Backup failed: {result.stderr}")
             return None
 
-        # Write compressed
         with gzip.open(out_path, "wb") as f:
             f.write(result.stdout.encode())
 
@@ -152,7 +149,6 @@ class MariaDBAdmin:
         print(result.stdout if result.returncode == 0 else result.stderr)
 
 
-# ── PostgreSQL operations ─────────────────────────────────────────────────
 class PostgreSQLAdmin:
     """Perform admin tasks on PostgreSQL."""
 
@@ -241,7 +237,6 @@ class PostgreSQLAdmin:
         print(result.stdout if result.returncode == 0 else result.stderr)
 
 
-# ── Backup cleanup ────────────────────────────────────────────────────────
 def cleanup_old_backups(days: int = 7) -> None:
     """Remove backup files older than N days."""
     if not BACKUP_DIR.exists():
@@ -258,7 +253,6 @@ def cleanup_old_backups(days: int = 7) -> None:
     log.info(f"Cleanup complete: removed {deleted} old backup(s)")
 
 
-# ── CLI ───────────────────────────────────────────────────────────────────
 def main():
     parser = argparse.ArgumentParser(
         description="SysAdmin DB Admin Tool",
@@ -277,21 +271,16 @@ Examples:
 
     subparsers = parser.add_subparsers(dest="command")
 
-    # backup
     backup_p = subparsers.add_parser("backup", help="Backup databases")
     backup_p.add_argument("--db", choices=["mariadb", "postgres", "both"], default="both")
 
-    # status
     subparsers.add_parser("status", help="Show database status")
 
-    # users
     subparsers.add_parser("users", help="List database users")
 
-    # cleanup
     cleanup_p = subparsers.add_parser("cleanup", help="Remove old backups")
     cleanup_p.add_argument("--days", type=int, default=7)
 
-    # create-user
     cu_p = subparsers.add_parser("create-user", help="Create a MariaDB user")
     cu_p.add_argument("--name",     required=True)
     cu_p.add_argument("--password", required=True)

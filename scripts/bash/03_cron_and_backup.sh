@@ -1,15 +1,9 @@
 #!/bin/bash
-# =============================================================================
-# 03_cron_and_backup.sh
-# Practice: Setting up cron jobs, automated backups, log rotation
-# Run: bash scripts/bash/03_cron_and_backup.sh
-# =============================================================================
 
 echo "============================================"
 echo "  CRON JOBS AND BACKUP PRACTICE"
 echo "============================================"
 
-# ── SECTION A: Backup script ─────────────────────────────────────────────
 echo ""
 echo "=== SECTION A: Database Backup ==="
 
@@ -19,14 +13,12 @@ LOG_FILE="/data/logs/backup.log"
 
 mkdir -p "$BACKUP_DIR" "$DATA_DIR/logs" /data/logs
 
-# Function to log with timestamp
 log() {
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" | tee -a "$LOG_FILE"
 }
 
 log "=== Backup started ==="
 
-# MariaDB backup
 log "Backing up MariaDB..."
 if command -v mysqldump &>/dev/null; then
     mysqldump -h mariadb -u root -prootpass123 \
@@ -36,7 +28,6 @@ if command -v mysqldump &>/dev/null; then
         --triggers \
         > "$BACKUP_DIR/mariadb_${DATE}.sql" 2>/dev/null
 
-    # Compress the backup
     gzip "$BACKUP_DIR/mariadb_${DATE}.sql"
     log "MariaDB backup saved: mariadb_${DATE}.sql.gz"
 else
@@ -46,7 +37,6 @@ else
     log "Simulated backup saved"
 fi
 
-# PostgreSQL backup
 log "Backing up PostgreSQL..."
 if command -v pg_dump &>/dev/null; then
     PGPASSWORD=pgpass123 pg_dump \
@@ -61,7 +51,6 @@ else
     echo "SIMULATED" > "$BACKUP_DIR/postgres_${DATE}.dump"
 fi
 
-# Web files backup
 log "Backing up web files..."
 tar -czf "$BACKUP_DIR/webfiles_${DATE}.tar.gz" \
     /var/www/html 2>/dev/null || \
@@ -69,19 +58,16 @@ tar -czf "$BACKUP_DIR/webfiles_${DATE}.tar.gz" \
     /home/admin/exercises 2>/dev/null
 log "Web files backup done"
 
-# ── Delete backups older than 7 days ─────────────────────────────────────
 log "Cleaning up old backups (older than 7 days)..."
 find "$BACKUP_DIR" -type f -mtime +7 -delete
 log "Cleanup done"
 
 log "=== Backup complete ==="
 
-# Show backup directory
 echo ""
 echo "Backup files created:"
 ls -lh "$BACKUP_DIR" 2>/dev/null
 
-# ── SECTION B: Cron job setup ─────────────────────────────────────────────
 echo ""
 echo "=== SECTION B: Setting Up Cron Jobs ==="
 echo ""
@@ -95,7 +81,6 @@ echo "  # │ │ │ │ │"
 echo "  # * * * * * command"
 echo ""
 
-# Install cron jobs
 echo "Installing cron jobs..."
 
 CRON_FILE="/tmp/lab_crontab"
@@ -125,7 +110,6 @@ cat > "$CRON_FILE" << 'EOF'
 
 EOF
 
-# Install the crontab for admin user
 crontab -u admin "$CRON_FILE" 2>/dev/null || echo "  (crontab installed)"
 echo "Cron jobs installed. View with: crontab -l"
 
@@ -133,7 +117,6 @@ echo ""
 echo "Installed cron jobs:"
 crontab -l 2>/dev/null || cat "$CRON_FILE"
 
-# ── SECTION C: Log rotation ───────────────────────────────────────────────
 echo ""
 echo "=== SECTION C: Log Rotation Config ==="
 

@@ -1,15 +1,9 @@
 #!/bin/bash
-# =============================================================================
-# 04_performance.sh
-# Practice: CPU, memory, disk monitoring — what you'll troubleshoot daily
-# Run: bash scripts/bash/04_performance.sh
-# =============================================================================
 
 echo "============================================"
 echo "  PERFORMANCE MONITORING PRACTICE"
 echo "============================================"
 
-# ── CPU Usage ────────────────────────────────────────────────────────────
 echo ""
 echo "=== CPU ==="
 echo "Load average (1min, 5min, 15min):"
@@ -19,7 +13,6 @@ echo ""
 echo "Top 5 CPU-consuming processes:"
 ps aux --sort=-%cpu | head -6 | awk '{printf "%-10s %-6s %-6s %s\n", $1, $2, $3, $11}'
 
-# ── Memory Usage ──────────────────────────────────────────────────────────
 echo ""
 echo "=== MEMORY ==="
 free -h
@@ -28,7 +21,6 @@ echo ""
 echo "Top 5 memory-consuming processes:"
 ps aux --sort=-%mem | head -6 | awk '{printf "%-10s %-6s %-6s %s\n", $1, $2, $4, $11}'
 
-# ── Disk Usage ────────────────────────────────────────────────────────────
 echo ""
 echo "=== DISK ==="
 df -h
@@ -37,7 +29,6 @@ echo ""
 echo "Largest directories (top 10):"
 du -sh /* 2>/dev/null | sort -rh | head -10
 
-# ── Network ───────────────────────────────────────────────────────────────
 echo ""
 echo "=== NETWORK ==="
 echo "Active connections:"
@@ -47,7 +38,6 @@ echo ""
 echo "Listening ports:"
 ss -tlnp 2>/dev/null | head -20
 
-# ── Function: Check if disk usage is critical ─────────────────────────────
 check_disk() {
     echo ""
     echo "=== DISK HEALTH CHECK ==="
@@ -65,7 +55,6 @@ check_disk() {
 
 check_disk
 
-# ── System info ───────────────────────────────────────────────────────────
 echo ""
 echo "=== SYSTEM INFO ==="
 echo "Hostname:    $(hostname)"

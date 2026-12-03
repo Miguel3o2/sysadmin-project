@@ -18,7 +18,6 @@ import datetime
 import subprocess
 from typing import Optional
 
-# Install: pip3 install psutil requests mysql-connector-python psycopg2-binary
 try:
     import psutil
     HAS_PSUTIL = True
@@ -32,7 +31,6 @@ try:
 except ImportError:
     HAS_REQUESTS = False
 
-# ── Logging setup ─────────────────────────────────────────────────────────
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -45,12 +43,11 @@ logging.basicConfig(
 log = logging.getLogger("sysadmin.monitor")
 
 
-# ── System metrics ────────────────────────────────────────────────────────
 class SystemMonitor:
     """Collect and report system metrics using psutil."""
 
     THRESHOLDS = {
-        "cpu":    80.0,   # percent
+        "cpu":    80.0,
         "memory": 85.0,
         "disk":   80.0,
     }
@@ -123,7 +120,6 @@ class SystemMonitor:
         mem  = self.get_memory()
         disk = self.get_disk()
 
-        # Check thresholds
         if cpu.get("usage_percent", 0) > self.THRESHOLDS["cpu"]:
             alerts.append(f"HIGH CPU: {cpu['usage_percent']}%")
 
@@ -146,7 +142,6 @@ class SystemMonitor:
         }
 
 
-# ── Port checker ─────────────────────────────────────────────────────────
 class PortChecker:
     """Check if services are listening on expected ports."""
 
@@ -184,7 +179,6 @@ class PortChecker:
         return results
 
 
-# ── HTTP health checker ───────────────────────────────────────────────────
 class HttpChecker:
     """Check HTTP endpoints and measure response time."""
 
@@ -222,7 +216,6 @@ class HttpChecker:
         return {name: self.check(name, url) for name, url in self.ENDPOINTS.items()}
 
 
-# ── Database checker ──────────────────────────────────────────────────────
 class DatabaseChecker:
     """Check database connectivity and basic health."""
 
@@ -269,7 +262,6 @@ class DatabaseChecker:
             return {"status": "FAILED", "error": str(e)}
 
 
-# ── Report generator ─────────────────────────────────────────────────────
 def generate_report(results: dict) -> None:
     """Print a formatted monitoring report."""
     print("\n" + "=" * 60)
@@ -277,7 +269,6 @@ def generate_report(results: dict) -> None:
     print(f"  {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 60)
 
-    # System metrics
     if "system" in results:
         sys_data = results["system"]
         print(f"\n{'SYSTEM':─<40}")
@@ -299,7 +290,6 @@ def generate_report(results: dict) -> None:
             for alert in sys_data["alerts"]:
                 print(f"     - {alert}")
 
-    # Port checks
     if "ports" in results:
         print(f"\n{'SERVICES':─<40}")
         for name, data in results["ports"].items():
@@ -307,7 +297,6 @@ def generate_report(results: dict) -> None:
             symbol = "OK " if status == "UP" else "ERR"
             print(f"  [{symbol}] {name:<15} {data['host']}:{data['port']}")
 
-    # HTTP checks
     if "http" in results:
         print(f"\n{'HTTP ENDPOINTS':─<40}")
         for name, data in results["http"].items():
@@ -316,7 +305,6 @@ def generate_report(results: dict) -> None:
             else:
                 print(f"  [ERR] {name:<15} {data.get('error', 'Failed')}")
 
-    # Database checks
     if "databases" in results:
         print(f"\n{'DATABASES':─<40}")
         for name, data in results["databases"].items():
@@ -329,35 +317,28 @@ def generate_report(results: dict) -> None:
     print("\n" + "=" * 60)
 
 
-# ── Main ──────────────────────────────────────────────────────────────────
 def main():
     print("Running system checks...")
 
     results = {}
 
-    # System metrics
     monitor = SystemMonitor()
     results["system"] = monitor.check_all()
 
-    # Port checks
     port_checker = PortChecker()
     results["ports"] = port_checker.check_all()
 
-    # HTTP checks
     http_checker = HttpChecker()
     results["http"] = http_checker.check_all()
 
-    # Database checks
     db_checker = DatabaseChecker()
     results["databases"] = {
         "MariaDB":    db_checker.check_mariadb(),
         "PostgreSQL": db_checker.check_postgresql(),
     }
 
-    # Generate report
     generate_report(results)
 
-    # Save JSON report
     report_path = f"/data/logs/report_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
     try:
         with open(report_path, "w") as f:
@@ -366,7 +347,6 @@ def main():
     except Exception:
         pass
 
-    # Exit with error code if alerts exist
     alerts = results.get("system", {}).get("alerts", [])
     if alerts:
         sys.exit(1)
